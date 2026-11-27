@@ -282,6 +282,8 @@ The generator uses golden file testing to ensure output consistency. Tests re-ru
 
 **To add new tests:** Drop a `.proto` file in `pkg/testdata/proto/testdata/` and run `just generate`. The golden test automatically discovers all generated files and compares them.
 
+To refresh the checked-in `*.pb.mcp.go` golden files after a schema change without buf, run `UPDATE_GOLDEN=1 go test ./pkg/generator -run TestGoldenGeneration`.
+
 ## Proto-to-JSON Schema mapping
 
 The plugin maps protobuf types to JSON Schema. Understanding these mappings matters because LLMs see the schema, not your proto definitions.
@@ -341,6 +343,34 @@ In OpenAI mode, `FixOpenAI` handles the reverse transformation at runtime: JSON-
 | `int32.gt/lt` | `minimum+1 / maximum-1` |
 | `float.gt/lt` | `exclusiveMinimum/exclusiveMaximum` |
 | `double.gte/lte` | `minimum/maximum` |
+
+[protoc-gen-validate](https://github.com/bufbuild/protoc-gen-validate) (`validate.rules`) annotations are mapped the same way:
+
+| Validation | JSON Schema |
+|---|---|
+| `string.len` | `minLength = maxLength = len` |
+| `string.min_len/max_len/pattern` | `minLength/maxLength/pattern` |
+| `string.email/uuid/uri` | `format` |
+| `{int32,int64,uint32,uint64,sint32,sint64}.gte/lte` (`gt/lt`) | `minimum/maximum` (`minimum+1 / maximum-1`) |
+| `float/double.gt/gte/lt/lte` | `exclusiveMinimum/minimum/exclusiveMaximum/maximum` |
+| `repeated.min_items/max_items/unique` | `minItems/maxItems/uniqueItems` on the array; `repeated.items` rules apply to `items` |
+| `enum.in/not_in` (also `buf.validate`) | narrows the `enum` list, e.g. `not_in: [0]` drops `*_UNSPECIFIED` |
+
+With `ignore_empty: true` the zero value is always accepted, so lower bounds that would reject it (`minLength`, `pattern`, `minimum > 0`, `minItems`) are not emitted.
+
+### Field and enum descriptions
+
+When source info is available (protoc / buf always provide it to plugins), each field's leading comment (or trailing comment as a fallback) becomes the property `description`, with `buf:lint` / `@ignore-comment` lines stripped. For repeated and map fields the description is set on the array / object, not on the items.
+
+Enum fields additionally list their allowed values (after `in` / `not_in` filtering) with each value's comment, e.g.:
+
+```
+Allowed values:
+- CANDIDATE_SOURCE_CHATTED: Talents the recruiter has chatted with.
+- CANDIDATE_SOURCE_SAVED_MY_JOB: Talents who saved one of the recruiter's jobs.
+```
+
+The list is only added when at least one value has a comment, since bare names are already in `enum`. Descriptors without source info (e.g. built at runtime) produce no descriptions, as before.
 
 ### Recursive messages
 

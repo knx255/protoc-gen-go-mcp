@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	pgv "github.com/envoyproxy/protoc-gen-validate/validate"
 	"github.com/redpanda-data/protoc-gen-go-mcp/pkg/runtime"
 	"google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/proto"
@@ -107,7 +108,8 @@ func messageSchema(md protoreflect.MessageDescriptor, opts SchemaOptions, seen m
 				oneofMembers[string(oneof.Name())] = members
 			}
 			memberSchema := fieldSchema(nestedFd, opts, seen)
-			memberSchema["description"] = fmt.Sprintf("The value when %s=%q.", DiscriminatorKey, name)
+			existing, _ := memberSchema["description"].(string)
+			memberSchema["description"] = joinDescriptions(existing, fmt.Sprintf("The value when %s=%q.", DiscriminatorKey, name))
 			members.set(name, memberSchema)
 			continue
 		}
@@ -221,18 +223,38 @@ func FieldSchema(fd protoreflect.FieldDescriptor, opts SchemaOptions) map[string
 }
 
 // fieldSchema is the internal implementation that threads the seen set for cycle detection.
+//
+// Besides the type shape it emits, when available:
+//   - "description" from the field's leading (or trailing) source comment, plus
+//     an "Allowed values" list documenting enum values that carry comments;
+//   - constraints from buf.validate (ExtractValidateConstraints) and
+//     protoc-gen-validate `validate.rules` (string length, numeric ranges,
+//     repeated min/max items, per-item rules);
+//   - enum values narrowed by `in` / `not_in` rules, so e.g. not_in: [0] drops
+//     the *_UNSPECIFIED value the model must not send.
 func fieldSchema(fd protoreflect.FieldDescriptor, opts SchemaOptions, seen map[protoreflect.FullName]int) map[string]any {
 	if fd.IsMap() {
-		return mapFieldSchema(fd, opts, seen)
+		schema := mapFieldSchema(fd, opts, seen)
+		withDescription(schema, descriptorComment(fd))
+		return schema
+	}
+
+	pgvRules := pgvFieldRules(fd)
+	itemRules := pgvRules
+	arrayConstraints := map[string]any{}
+	if fd.IsList() {
+		arrayConstraints, itemRules = pgvRepeatedConstraints(pgvRules)
 	}
 
 	var schema map[string]any
+	var enumValues []protoreflect.EnumValueDescriptor
 
 	switch fd.Kind() {
 	case protoreflect.MessageKind:
 		schema = messageFieldSchema(fd, opts, seen)
 	case protoreflect.EnumKind:
-		schema = enumFieldSchema(fd)
+		enumValues = allowedEnumValues(fd, itemRules)
+		schema = enumSchema(enumValues)
 	default:
 		schema = scalarFieldSchema(fd)
 	}
@@ -241,13 +263,23 @@ func fieldSchema(fd protoreflect.FieldDescriptor, opts SchemaOptions, seen map[p
 	for key, value := range constraints {
 		schema[key] = value
 	}
+	for key, value := range pgvConstraints(itemRules) {
+		schema[key] = value
+	}
 
+	doc := joinDescriptions(descriptorComment(fd), enumValuesDoc(enumValues))
 	if fd.IsList() {
-		return map[string]any{
+		array := map[string]any{
 			"type":  "array",
 			"items": schema,
 		}
+		for key, value := range arrayConstraints {
+			array[key] = value
+		}
+		withDescription(array, doc)
+		return array
 	}
+	withDescription(schema, doc)
 	return schema
 }
 
@@ -320,14 +352,58 @@ func messageFieldSchema(fd protoreflect.FieldDescriptor, opts SchemaOptions, see
 	}
 }
 
-func enumFieldSchema(fd protoreflect.FieldDescriptor) map[string]any {
-	var values []string
-	for i := 0; i < fd.Enum().Values().Len(); i++ {
-		values = append(values, string(fd.Enum().Values().Get(i).Name()))
+// allowedEnumValues returns the enum values a field accepts, in declaration
+// order, after applying `in` / `not_in` rules from protoc-gen-validate (itemRules,
+// already narrowed to the item rules for repeated fields) and buf.validate.
+func allowedEnumValues(fd protoreflect.FieldDescriptor, itemRules *pgv.FieldRules) []protoreflect.EnumValueDescriptor {
+	var in, notIn []int32
+	if r := itemRules.GetEnum(); r != nil {
+		in, notIn = append(in, r.GetIn()...), append(notIn, r.GetNotIn()...)
+	}
+	if proto.HasExtension(fd.Options(), validate.E_Field) {
+		if fr, _ := proto.GetExtension(fd.Options(), validate.E_Field).(*validate.FieldRules); fr != nil {
+			er := fr.GetEnum()
+			if fd.IsList() {
+				er = fr.GetRepeated().GetItems().GetEnum()
+			}
+			in, notIn = append(in, er.GetIn()...), append(notIn, er.GetNotIn()...)
+		}
+	}
+	contains := func(list []int32, n int32) bool {
+		for _, v := range list {
+			if v == n {
+				return true
+			}
+		}
+		return false
+	}
+	values := fd.Enum().Values()
+	out := make([]protoreflect.EnumValueDescriptor, 0, values.Len())
+	for i := 0; i < values.Len(); i++ {
+		v := values.Get(i)
+		n := int32(v.Number())
+		if (len(in) > 0 && !contains(in, n)) || contains(notIn, n) {
+			continue
+		}
+		out = append(out, v)
+	}
+	if len(out) == 0 {
+		// Contradictory rules: fall back to every value rather than an empty enum.
+		for i := 0; i < values.Len(); i++ {
+			out = append(out, values.Get(i))
+		}
+	}
+	return out
+}
+
+func enumSchema(values []protoreflect.EnumValueDescriptor) map[string]any {
+	names := make([]string, 0, len(values))
+	for _, v := range values {
+		names = append(names, string(v.Name()))
 	}
 	return map[string]any{
 		"type": "string",
-		"enum": values,
+		"enum": names,
 	}
 }
 

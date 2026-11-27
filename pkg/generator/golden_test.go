@@ -46,7 +46,8 @@ var goldenProtoFiles = []string{
 }
 
 // TestGoldenGeneration re-runs the code generator in-process and compares
-// its output against the checked-in .pb.mcp.go files.
+// its output against the checked-in .pb.mcp.go files. Set UPDATE_GOLDEN=1 to
+// rewrite the golden files instead.
 //
 // This replaces the old sh_test + gen/go-golden approach. Descriptors come
 // from two sources:
@@ -118,6 +119,13 @@ func TestGoldenGeneration(t *testing.T) {
 	// Compare each output file against its checked-in golden copy.
 	for _, rf := range resp.File {
 		goldenPath := testdataPath("gen/go/" + rf.GetName())
+		if os.Getenv("UPDATE_GOLDEN") == "1" {
+			// UPDATE_GOLDEN=1 go test ./pkg/generator -run TestGoldenGeneration
+			// rewrites the checked-in output (equivalent to `just generate`
+			// for *.pb.mcp.go, without needing buf).
+			g.Expect(os.WriteFile(goldenPath, []byte(rf.GetContent()), 0o644)).To(Succeed())
+			continue
+		}
 		expected, err := os.ReadFile(goldenPath)
 		g.Expect(err).ToNot(HaveOccurred(), "reading golden file for %s", rf.GetName())
 		g.Expect(rf.GetContent()).To(Equal(string(expected)),
