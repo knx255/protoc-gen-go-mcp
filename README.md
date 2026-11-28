@@ -37,6 +37,21 @@ plugins:
 
 You need to generate the standard `*.pb.go` files as well. `protoc-gen-go-mcp` by defaults uses a separate subfolder `{$servicename}mcp`, and imports the `*pb.go` files -- similar to connectrpc-go.
 
+**Only methods with an explicit `(mcp.v1.tool_name)` option are generated** (plugin option `require_tool_name`, default `true`, see [Tool naming](#tool-naming)). Services without such a method get no handlers, and proto files without any produce no `*.pb.mcp.go`. Pass `require_tool_name=false` to expose every unary method (the upstream behavior):
+
+```
+    opt:
+      - paths=source_relative
+      - require_tool_name=false
+```
+
+Plugin options:
+
+| Option | Default | Description |
+|---|---|---|
+| `require_tool_name` | `true` | Only generate tools for methods with `(mcp.v1.tool_name)` |
+| `package_suffix` | `mcp` | Sub-package suffix for generated files (empty = same package as `*.pb.go`) |
+
 After running `buf generate`, you will see a new folder for each package with protobuf Service definitions:
 
 ```
@@ -166,7 +181,7 @@ sqlv1mcp.RegisterSQLServiceHandler(s, clickhouseHandler, runtime.WithNamePrefix(
 
 By default a tool is named after the method's full proto name with dots replaced by underscores (`redpanda_mcps_sql_v1_SQLService_Query`). Names longer than 64 characters — the strictest provider limit — are truncated: a 10-character hash of the full name plus as much of the tail (the most specific part) as fits. The hash is forced to start with a letter because Gemini rejects function names that start with a digit.
 
-To publish a method under a stable, human-chosen name instead, set the `(mcp.v1.tool_name)` method option:
+To publish a method under a stable, human-chosen name instead, set the `(mcp.v1.tool_name)` method option. With the plugin default `require_tool_name=true` this option is also what opts a method in: methods without it are not generated (library callers of `generator.NewFileGenerator` keep the old behavior unless they call `RequireToolName(true)`).
 
 ```proto
 import "mcp/v1/annotations.proto";

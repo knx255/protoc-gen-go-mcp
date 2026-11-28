@@ -59,6 +59,31 @@ var goldenProtoFiles = []string{
 func TestGoldenGeneration(t *testing.T) {
 	g := NewWithT(t)
 
+	resp := generateInProcess(g, goldenProtoFiles, false)
+	g.Expect(resp.GetError()).To(BeEmpty())
+	g.Expect(resp.File).ToNot(BeEmpty(), "generator produced no output files")
+
+	// Compare each output file against its checked-in golden copy.
+	for _, rf := range resp.File {
+		goldenPath := testdataPath("gen/go/" + rf.GetName())
+		if os.Getenv("UPDATE_GOLDEN") == "1" {
+			// UPDATE_GOLDEN=1 go test ./pkg/generator -run TestGoldenGeneration
+			// rewrites the checked-in output (equivalent to `just generate`
+			// for *.pb.mcp.go, without needing buf).
+			g.Expect(os.WriteFile(goldenPath, []byte(rf.GetContent()), 0o644)).To(Succeed())
+			continue
+		}
+		expected, err := os.ReadFile(goldenPath)
+		g.Expect(err).ToNot(HaveOccurred(), "reading golden file for %s", rf.GetName())
+		g.Expect(rf.GetContent()).To(Equal(string(expected)),
+			"generated output differs from checked-in %s\nRun: just generate", rf.GetName())
+	}
+}
+
+// generateInProcess runs the generator in-process over the given registered
+// proto files (with source_code_info from the buf-built descriptor set) and
+// returns the plugin response.
+func generateInProcess(g Gomega, protoFiles []string, requireToolName bool) *pluginpb.CodeGeneratorResponse {
 	// Load source_code_info from the buf-built descriptor set.
 	srcInfoByPath := loadSourceCodeInfo(g)
 
@@ -82,7 +107,7 @@ func TestGoldenGeneration(t *testing.T) {
 	}
 
 	var filesToGenerate []string
-	for _, path := range goldenProtoFiles {
+	for _, path := range protoFiles {
 		fd, err := protoregistry.GlobalFiles.FindFileByPath(path)
 		g.Expect(err).ToNot(HaveOccurred(), "proto %s not registered — missing blank import?", path)
 		if fd.Services().Len() == 0 {
@@ -109,28 +134,10 @@ func TestGoldenGeneration(t *testing.T) {
 		if !f.Generate {
 			continue
 		}
-		NewFileGenerator(f, plugin).Generate("mcp")
+		NewFileGenerator(f, plugin).RequireToolName(requireToolName).Generate("mcp")
 	}
 
-	resp := plugin.Response()
-	g.Expect(resp.GetError()).To(BeEmpty())
-	g.Expect(resp.File).ToNot(BeEmpty(), "generator produced no output files")
-
-	// Compare each output file against its checked-in golden copy.
-	for _, rf := range resp.File {
-		goldenPath := testdataPath("gen/go/" + rf.GetName())
-		if os.Getenv("UPDATE_GOLDEN") == "1" {
-			// UPDATE_GOLDEN=1 go test ./pkg/generator -run TestGoldenGeneration
-			// rewrites the checked-in output (equivalent to `just generate`
-			// for *.pb.mcp.go, without needing buf).
-			g.Expect(os.WriteFile(goldenPath, []byte(rf.GetContent()), 0o644)).To(Succeed())
-			continue
-		}
-		expected, err := os.ReadFile(goldenPath)
-		g.Expect(err).ToNot(HaveOccurred(), "reading golden file for %s", rf.GetName())
-		g.Expect(rf.GetContent()).To(Equal(string(expected)),
-			"generated output differs from checked-in %s\nRun: just generate", rf.GetName())
-	}
+	return plugin.Response()
 }
 
 // loadSourceCodeInfo reads the FileDescriptorSet produced by buf build

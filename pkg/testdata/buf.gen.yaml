@@ -33,3 +33,5 @@ plugins:
     out: ./gen/go
     opt:
       - paths=source_relative
+      # Test protos mostly rely on derived tool names; expose every method.
+      - require_tool_name=false

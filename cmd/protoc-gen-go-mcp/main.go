@@ -28,6 +28,12 @@ func main() {
 		"Generate files into a sub-package of the package containing the base .pb.go files using the given suffix. An empty suffix denotes to generate into the same package as the base pb.go files.",
 	)
 
+	requireToolName := flagSet.Bool(
+		"require_tool_name",
+		true,
+		"Only generate MCP tools for methods with an explicit (mcp.v1.tool_name) option; services without such methods get no handlers and files without any produce no output. Set to false to expose every unary method.",
+	)
+
 	protogen.Options{
 		ParamFunc: flagSet.Set,
 	}.Run(func(gen *protogen.Plugin) error {
@@ -35,7 +41,7 @@ func main() {
 			if !f.Generate {
 				continue
 			}
-			generator.NewFileGenerator(f, gen).Generate(*packageSuffix)
+			generator.NewFileGenerator(f, gen).RequireToolName(*requireToolName).Generate(*packageSuffix)
 		}
 		return nil
 	})
