@@ -50,6 +50,7 @@ func (w *server) AddTool(tool runtime.Tool, handler runtime.ToolHandler) {
 		RawInputSchema:  json.RawMessage(tool.RawInputSchema),
 		RawOutputSchema: json.RawMessage(tool.RawOutputSchema),
 	}
+	applyMetadata(&mcpTool, tool)
 	w.s.AddTool(mcpTool, func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		result, err := handler(ctx, &runtime.CallToolRequest{
 			Arguments: request.GetArguments(),
@@ -67,4 +68,20 @@ func (w *server) AddTool(tool runtime.Tool, handler runtime.ToolHandler) {
 		mcpResult.StructuredContent = result.StructuredContent
 		return mcpResult, nil
 	})
+}
+
+// applyMetadata copies the general (non-schema) tool fields onto the
+// mark3labs tool. mcp-go has no Tool.title or icons, so the title is
+// carried in annotations.title and icons are dropped.
+func applyMetadata(dst *mcp.Tool, src runtime.Tool) {
+	dst.Annotations.Title = src.Title
+	if a := src.Annotations; a != nil {
+		dst.Annotations.ReadOnlyHint = a.ReadOnlyHint
+		dst.Annotations.DestructiveHint = a.DestructiveHint
+		dst.Annotations.IdempotentHint = a.IdempotentHint
+		dst.Annotations.OpenWorldHint = a.OpenWorldHint
+	}
+	if meta := src.Meta(); meta != nil {
+		dst.Meta = &mcp.Meta{AdditionalFields: meta}
+	}
 }

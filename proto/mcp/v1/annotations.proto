@@ -30,3 +30,94 @@ extend google.protobuf.MethodOptions {
   // registration; different services may reuse a name).
   string tool_name = 58800;
 }
+
+extend google.protobuf.MethodOptions {
+  // tool carries the general MCP tool metadata for this method (title,
+  // description override, behavior annotations, icons, _meta):
+  //
+  //   rpc DeleteJob(...) returns (...) {
+  //     option (mcp.v1.tool_name) = "delete_job";
+  //     option (mcp.v1.tool) = {
+  //       title: "Delete job"
+  //       annotations: { destructive_hint: true, idempotent_hint: true }
+  //       meta_json: '{"vendor/category":"jobs"}'
+  //     };
+  //   }
+  //
+  // Set fields override the service's (mcp.v1.tool_defaults).
+  ToolOptions tool = 58801;
+}
+
+extend google.protobuf.ServiceOptions {
+  // tool_defaults applies to every tool generated from this service;
+  // a method's (mcp.v1.tool) overrides it field by field (see
+  // ToolDefaults for the merge rules).
+  ToolDefaults tool_defaults = 58802;
+}
+
+// ToolOptions mirrors the general (non-schema) fields of an MCP Tool.
+// See https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+message ToolOptions {
+  // Human-readable display name for UIs. Emitted as Tool.title and,
+  // for clients predating Tool.title, as annotations.title.
+  string title = 1;
+
+  // Replaces the method's leading comment as the tool description when
+  // non-empty. Use it to keep internal notes in the proto comment
+  // without showing them to the model.
+  string description = 2;
+
+  // Behavior hints. Each hint set here overrides the service default;
+  // unset hints inherit it.
+  ToolAnnotations annotations = 3;
+
+  // Icons for the tool. When non-empty, replaces the service default
+  // icons entirely.
+  repeated Icon icons = 4;
+
+  // _meta for the tool as a JSON object, e.g.
+  //   meta_json: '{"openai/outputTemplate":"ui://widget/job.html"}'
+  // Keys are shallow-merged over the service default (method wins).
+  // protoc-gen-go-mcp fails code generation if this is not a JSON
+  // object.
+  string meta_json = 5;
+}
+
+// ToolDefaults are service-wide defaults for every tool of a service.
+message ToolDefaults {
+  // Default behavior hints; method hints override them one by one.
+  ToolAnnotations annotations = 1;
+  // Default icons; replaced (not merged) by non-empty method icons.
+  repeated Icon icons = 2;
+  // Default _meta JSON object; method keys win on conflict.
+  string meta_json = 3;
+}
+
+// ToolAnnotations are MCP tool behavior hints. They are hints only:
+// clients must not rely on them for security decisions. Unset fields
+// are omitted so clients apply the spec defaults (read_only=false,
+// destructive=true, idempotent=false, open_world=true).
+message ToolAnnotations {
+  // The tool does not modify its environment.
+  optional bool read_only_hint = 1;
+  // The tool may perform destructive updates (meaningful only when
+  // read_only_hint is false).
+  optional bool destructive_hint = 2;
+  // Repeated calls with the same arguments have no additional effect
+  // (meaningful only when read_only_hint is false).
+  optional bool idempotent_hint = 3;
+  // The tool interacts with an open world of external entities.
+  optional bool open_world_hint = 4;
+}
+
+// Icon is an MCP icon reference.
+message Icon {
+  // URI of the icon: an http(s) URL or a data: URI. Required.
+  string src = 1;
+  // Optional MIME type, e.g. "image/png".
+  string mime_type = 2;
+  // Optional sizes, e.g. ["48x48"] or ["any"] for SVG.
+  repeated string sizes = 3;
+  // Optional theme the icon is designed for: "light" or "dark".
+  string theme = 4;
+}

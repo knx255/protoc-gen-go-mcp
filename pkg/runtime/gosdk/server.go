@@ -55,6 +55,7 @@ func (w *server) AddTool(tool runtime.Tool, handler runtime.ToolHandler) {
 	if len(tool.RawOutputSchema) > 0 {
 		mcpTool.OutputSchema = json.RawMessage(tool.RawOutputSchema)
 	}
+	applyMetadata(mcpTool, tool)
 
 	w.s.AddTool(mcpTool, func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		var args map[string]any
@@ -81,4 +82,32 @@ func (w *server) AddTool(tool runtime.Tool, handler runtime.ToolHandler) {
 			IsError:           result.IsError,
 		}, nil
 	})
+}
+
+// applyMetadata copies the general (non-schema) tool fields onto the
+// go-sdk tool.
+func applyMetadata(dst *mcp.Tool, src runtime.Tool) {
+	dst.Title = src.Title
+	if src.Annotations != nil || src.Title != "" {
+		ann := &mcp.ToolAnnotations{Title: src.Title}
+		if a := src.Annotations; a != nil {
+			// go-sdk models the false-by-default hints as plain bools.
+			ann.ReadOnlyHint = a.ReadOnlyHint != nil && *a.ReadOnlyHint
+			ann.IdempotentHint = a.IdempotentHint != nil && *a.IdempotentHint
+			ann.DestructiveHint = a.DestructiveHint
+			ann.OpenWorldHint = a.OpenWorldHint
+		}
+		dst.Annotations = ann
+	}
+	for _, icon := range src.Icons {
+		dst.Icons = append(dst.Icons, mcp.Icon{
+			Source:   icon.Src,
+			MIMEType: icon.MIMEType,
+			Sizes:    icon.Sizes,
+			Theme:    mcp.IconTheme(icon.Theme),
+		})
+	}
+	if meta := src.Meta(); meta != nil {
+		dst.Meta = mcp.Meta(meta)
+	}
 }

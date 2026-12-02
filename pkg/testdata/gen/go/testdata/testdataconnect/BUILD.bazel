@@ -6,6 +6,7 @@ go_library(
         "edge_cases.connect.go",
         "test_service.connect.go",
         "tool_naming.connect.go",
+        "tool_options.connect.go",
     ],
     importpath = "github.com/redpanda-data/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata/testdataconnect",
     visibility = ["//visibility:public"],

@@ -34,6 +34,50 @@ type Tool struct {
 	Description     string
 	RawInputSchema  json.RawMessage
 	RawOutputSchema json.RawMessage
+
+	// Title is the human-readable display name (MCP Tool.title).
+	// Adapters also mirror it into annotations.title for clients that
+	// predate Tool.title.
+	Title string
+	// Annotations are optional behavior hints; nil means none.
+	Annotations *ToolAnnotations
+	// Icons are optional icons for UIs.
+	Icons []Icon
+	// RawMeta is the tool's _meta as a JSON object, or nil.
+	RawMeta json.RawMessage
+}
+
+// ToolAnnotations are MCP tool behavior hints. A nil pointer means the
+// hint is unset and clients apply the spec default.
+type ToolAnnotations struct {
+	ReadOnlyHint    *bool
+	DestructiveHint *bool
+	IdempotentHint  *bool
+	OpenWorldHint   *bool
+}
+
+// Icon is an MCP icon reference.
+type Icon struct {
+	Src      string
+	MIMEType string
+	Sizes    []string
+	Theme    string
+}
+
+// Bool returns a pointer to b; used by generated code for annotation hints.
+func Bool(b bool) *bool { return &b }
+
+// Meta decodes RawMeta into a map. It returns nil when RawMeta is empty
+// or not a JSON object.
+func (t Tool) Meta() map[string]any {
+	if len(t.RawMeta) == 0 {
+		return nil
+	}
+	var m map[string]any
+	if err := json.Unmarshal(t.RawMeta, &m); err != nil {
+		return nil
+	}
+	return m
 }
 
 // ToolHandler is the callback invoked when an MCP client calls a tool.

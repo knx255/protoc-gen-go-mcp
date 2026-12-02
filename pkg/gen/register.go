@@ -117,6 +117,9 @@ func RegisterService(s runtime.MCPServer, sd protoreflect.ServiceDescriptor, han
 			RawInputSchema:  marshalTopLevelSchema(method.Input(), schemaOpts),
 			RawOutputSchema: marshalTopLevelSchema(method.Output(), schemaOpts),
 		}
+		// (mcp.v1.tool) / (mcp.v1.tool_defaults): invalid values are
+		// skipped so the tool is still published.
+		_ = ApplyToolOptions(&tool, method)
 
 		// Apply name prefix and extra properties
 		if opts.NamePrefix != "" {

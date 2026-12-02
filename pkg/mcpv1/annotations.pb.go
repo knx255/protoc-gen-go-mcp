@@ -8,6 +8,7 @@ package mcpv1
 
 import (
 	reflect "reflect"
+	sync "sync"
 	unsafe "unsafe"
 
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -22,6 +23,315 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ToolOptions mirrors the general (non-schema) fields of an MCP Tool.
+// See https://modelcontextprotocol.io/specification/2025-11-25/server/tools
+type ToolOptions struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Human-readable display name for UIs. Emitted as Tool.title and,
+	// for clients predating Tool.title, as annotations.title.
+	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	// Replaces the method's leading comment as the tool description when
+	// non-empty. Use it to keep internal notes in the proto comment
+	// without showing them to the model.
+	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
+	// Behavior hints. Each hint set here overrides the service default;
+	// unset hints inherit it.
+	Annotations *ToolAnnotations `protobuf:"bytes,3,opt,name=annotations,proto3" json:"annotations,omitempty"`
+	// Icons for the tool. When non-empty, replaces the service default
+	// icons entirely.
+	Icons []*Icon `protobuf:"bytes,4,rep,name=icons,proto3" json:"icons,omitempty"`
+	// _meta for the tool as a JSON object, e.g.
+	//
+	//	meta_json: '{"openai/outputTemplate":"ui://widget/job.html"}'
+	//
+	// Keys are shallow-merged over the service default (method wins).
+	// protoc-gen-go-mcp fails code generation if this is not a JSON
+	// object.
+	MetaJson      string `protobuf:"bytes,5,opt,name=meta_json,json=metaJson,proto3" json:"meta_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolOptions) Reset() {
+	*x = ToolOptions{}
+	mi := &file_mcp_v1_annotations_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolOptions) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolOptions) ProtoMessage() {}
+
+func (x *ToolOptions) ProtoReflect() protoreflect.Message {
+	mi := &file_mcp_v1_annotations_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolOptions.ProtoReflect.Descriptor instead.
+func (*ToolOptions) Descriptor() ([]byte, []int) {
+	return file_mcp_v1_annotations_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ToolOptions) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ToolOptions) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ToolOptions) GetAnnotations() *ToolAnnotations {
+	if x != nil {
+		return x.Annotations
+	}
+	return nil
+}
+
+func (x *ToolOptions) GetIcons() []*Icon {
+	if x != nil {
+		return x.Icons
+	}
+	return nil
+}
+
+func (x *ToolOptions) GetMetaJson() string {
+	if x != nil {
+		return x.MetaJson
+	}
+	return ""
+}
+
+// ToolDefaults are service-wide defaults for every tool of a service.
+type ToolDefaults struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Default behavior hints; method hints override them one by one.
+	Annotations *ToolAnnotations `protobuf:"bytes,1,opt,name=annotations,proto3" json:"annotations,omitempty"`
+	// Default icons; replaced (not merged) by non-empty method icons.
+	Icons []*Icon `protobuf:"bytes,2,rep,name=icons,proto3" json:"icons,omitempty"`
+	// Default _meta JSON object; method keys win on conflict.
+	MetaJson      string `protobuf:"bytes,3,opt,name=meta_json,json=metaJson,proto3" json:"meta_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolDefaults) Reset() {
+	*x = ToolDefaults{}
+	mi := &file_mcp_v1_annotations_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolDefaults) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolDefaults) ProtoMessage() {}
+
+func (x *ToolDefaults) ProtoReflect() protoreflect.Message {
+	mi := &file_mcp_v1_annotations_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolDefaults.ProtoReflect.Descriptor instead.
+func (*ToolDefaults) Descriptor() ([]byte, []int) {
+	return file_mcp_v1_annotations_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ToolDefaults) GetAnnotations() *ToolAnnotations {
+	if x != nil {
+		return x.Annotations
+	}
+	return nil
+}
+
+func (x *ToolDefaults) GetIcons() []*Icon {
+	if x != nil {
+		return x.Icons
+	}
+	return nil
+}
+
+func (x *ToolDefaults) GetMetaJson() string {
+	if x != nil {
+		return x.MetaJson
+	}
+	return ""
+}
+
+// ToolAnnotations are MCP tool behavior hints. They are hints only:
+// clients must not rely on them for security decisions. Unset fields
+// are omitted so clients apply the spec defaults (read_only=false,
+// destructive=true, idempotent=false, open_world=true).
+type ToolAnnotations struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The tool does not modify its environment.
+	ReadOnlyHint *bool `protobuf:"varint,1,opt,name=read_only_hint,json=readOnlyHint,proto3,oneof" json:"read_only_hint,omitempty"`
+	// The tool may perform destructive updates (meaningful only when
+	// read_only_hint is false).
+	DestructiveHint *bool `protobuf:"varint,2,opt,name=destructive_hint,json=destructiveHint,proto3,oneof" json:"destructive_hint,omitempty"`
+	// Repeated calls with the same arguments have no additional effect
+	// (meaningful only when read_only_hint is false).
+	IdempotentHint *bool `protobuf:"varint,3,opt,name=idempotent_hint,json=idempotentHint,proto3,oneof" json:"idempotent_hint,omitempty"`
+	// The tool interacts with an open world of external entities.
+	OpenWorldHint *bool `protobuf:"varint,4,opt,name=open_world_hint,json=openWorldHint,proto3,oneof" json:"open_world_hint,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ToolAnnotations) Reset() {
+	*x = ToolAnnotations{}
+	mi := &file_mcp_v1_annotations_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ToolAnnotations) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ToolAnnotations) ProtoMessage() {}
+
+func (x *ToolAnnotations) ProtoReflect() protoreflect.Message {
+	mi := &file_mcp_v1_annotations_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ToolAnnotations.ProtoReflect.Descriptor instead.
+func (*ToolAnnotations) Descriptor() ([]byte, []int) {
+	return file_mcp_v1_annotations_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ToolAnnotations) GetReadOnlyHint() bool {
+	if x != nil && x.ReadOnlyHint != nil {
+		return *x.ReadOnlyHint
+	}
+	return false
+}
+
+func (x *ToolAnnotations) GetDestructiveHint() bool {
+	if x != nil && x.DestructiveHint != nil {
+		return *x.DestructiveHint
+	}
+	return false
+}
+
+func (x *ToolAnnotations) GetIdempotentHint() bool {
+	if x != nil && x.IdempotentHint != nil {
+		return *x.IdempotentHint
+	}
+	return false
+}
+
+func (x *ToolAnnotations) GetOpenWorldHint() bool {
+	if x != nil && x.OpenWorldHint != nil {
+		return *x.OpenWorldHint
+	}
+	return false
+}
+
+// Icon is an MCP icon reference.
+type Icon struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// URI of the icon: an http(s) URL or a data: URI. Required.
+	Src string `protobuf:"bytes,1,opt,name=src,proto3" json:"src,omitempty"`
+	// Optional MIME type, e.g. "image/png".
+	MimeType string `protobuf:"bytes,2,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	// Optional sizes, e.g. ["48x48"] or ["any"] for SVG.
+	Sizes []string `protobuf:"bytes,3,rep,name=sizes,proto3" json:"sizes,omitempty"`
+	// Optional theme the icon is designed for: "light" or "dark".
+	Theme         string `protobuf:"bytes,4,opt,name=theme,proto3" json:"theme,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Icon) Reset() {
+	*x = Icon{}
+	mi := &file_mcp_v1_annotations_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Icon) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Icon) ProtoMessage() {}
+
+func (x *Icon) ProtoReflect() protoreflect.Message {
+	mi := &file_mcp_v1_annotations_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Icon.ProtoReflect.Descriptor instead.
+func (*Icon) Descriptor() ([]byte, []int) {
+	return file_mcp_v1_annotations_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *Icon) GetSrc() string {
+	if x != nil {
+		return x.Src
+	}
+	return ""
+}
+
+func (x *Icon) GetMimeType() string {
+	if x != nil {
+		return x.MimeType
+	}
+	return ""
+}
+
+func (x *Icon) GetSizes() []string {
+	if x != nil {
+		return x.Sizes
+	}
+	return nil
+}
+
+func (x *Icon) GetTheme() string {
+	if x != nil {
+		return x.Theme
+	}
+	return ""
+}
+
 var file_mcp_v1_annotations_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
 		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
@@ -29,6 +339,22 @@ var file_mcp_v1_annotations_proto_extTypes = []protoimpl.ExtensionInfo{
 		Field:         58800,
 		Name:          "mcp.v1.tool_name",
 		Tag:           "bytes,58800,opt,name=tool_name",
+		Filename:      "mcp/v1/annotations.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*ToolOptions)(nil),
+		Field:         58801,
+		Name:          "mcp.v1.tool",
+		Tag:           "bytes,58801,opt,name=tool",
+		Filename:      "mcp/v1/annotations.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.ServiceOptions)(nil),
+		ExtensionType: (*ToolDefaults)(nil),
+		Field:         58802,
+		Name:          "mcp.v1.tool_defaults",
+		Tag:           "bytes,58802,opt,name=tool_defaults",
 		Filename:      "mcp/v1/annotations.proto",
 	},
 }
@@ -59,26 +385,106 @@ var (
 	//
 	// optional string tool_name = 58800;
 	E_ToolName = &file_mcp_v1_annotations_proto_extTypes[0]
+	// tool carries the general MCP tool metadata for this method (title,
+	// description override, behavior annotations, icons, _meta):
+	//
+	//	rpc DeleteJob(...) returns (...) {
+	//	  option (mcp.v1.tool_name) = "delete_job";
+	//	  option (mcp.v1.tool) = {
+	//	    title: "Delete job"
+	//	    annotations: { destructive_hint: true, idempotent_hint: true }
+	//	    meta_json: '{"vendor/category":"jobs"}'
+	//	  };
+	//	}
+	//
+	// Set fields override the service's (mcp.v1.tool_defaults).
+	//
+	// optional mcp.v1.ToolOptions tool = 58801;
+	E_Tool = &file_mcp_v1_annotations_proto_extTypes[1]
+)
+
+// Extension fields to descriptorpb.ServiceOptions.
+var (
+	// tool_defaults applies to every tool generated from this service;
+	// a method's (mcp.v1.tool) overrides it field by field (see
+	// ToolDefaults for the merge rules).
+	//
+	// optional mcp.v1.ToolDefaults tool_defaults = 58802;
+	E_ToolDefaults = &file_mcp_v1_annotations_proto_extTypes[2]
 )
 
 var File_mcp_v1_annotations_proto protoreflect.FileDescriptor
 
 const file_mcp_v1_annotations_proto_rawDesc = "" +
 	"\n" +
-	"\x18mcp/v1/annotations.proto\x12\x06mcp.v1\x1a google/protobuf/descriptor.proto:=\n" +
-	"\ttool_name\x12\x1e.google.protobuf.MethodOptions\x18\xb0\xcb\x03 \x01(\tR\btoolNameB<Z:github.com/redpanda-data/protoc-gen-go-mcp/pkg/mcpv1;mcpv1b\x06proto3"
+	"\x18mcp/v1/annotations.proto\x12\x06mcp.v1\x1a google/protobuf/descriptor.proto\"\xc1\x01\n" +
+	"\vToolOptions\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12 \n" +
+	"\vdescription\x18\x02 \x01(\tR\vdescription\x129\n" +
+	"\vannotations\x18\x03 \x01(\v2\x17.mcp.v1.ToolAnnotationsR\vannotations\x12\"\n" +
+	"\x05icons\x18\x04 \x03(\v2\f.mcp.v1.IconR\x05icons\x12\x1b\n" +
+	"\tmeta_json\x18\x05 \x01(\tR\bmetaJson\"\x8a\x01\n" +
+	"\fToolDefaults\x129\n" +
+	"\vannotations\x18\x01 \x01(\v2\x17.mcp.v1.ToolAnnotationsR\vannotations\x12\"\n" +
+	"\x05icons\x18\x02 \x03(\v2\f.mcp.v1.IconR\x05icons\x12\x1b\n" +
+	"\tmeta_json\x18\x03 \x01(\tR\bmetaJson\"\x97\x02\n" +
+	"\x0fToolAnnotations\x12)\n" +
+	"\x0eread_only_hint\x18\x01 \x01(\bH\x00R\freadOnlyHint\x88\x01\x01\x12.\n" +
+	"\x10destructive_hint\x18\x02 \x01(\bH\x01R\x0fdestructiveHint\x88\x01\x01\x12,\n" +
+	"\x0fidempotent_hint\x18\x03 \x01(\bH\x02R\x0eidempotentHint\x88\x01\x01\x12+\n" +
+	"\x0fopen_world_hint\x18\x04 \x01(\bH\x03R\ropenWorldHint\x88\x01\x01B\x11\n" +
+	"\x0f_read_only_hintB\x13\n" +
+	"\x11_destructive_hintB\x12\n" +
+	"\x10_idempotent_hintB\x12\n" +
+	"\x10_open_world_hint\"a\n" +
+	"\x04Icon\x12\x10\n" +
+	"\x03src\x18\x01 \x01(\tR\x03src\x12\x1b\n" +
+	"\tmime_type\x18\x02 \x01(\tR\bmimeType\x12\x14\n" +
+	"\x05sizes\x18\x03 \x03(\tR\x05sizes\x12\x14\n" +
+	"\x05theme\x18\x04 \x01(\tR\x05theme:=\n" +
+	"\ttool_name\x12\x1e.google.protobuf.MethodOptions\x18\xb0\xcb\x03 \x01(\tR\btoolName:I\n" +
+	"\x04tool\x12\x1e.google.protobuf.MethodOptions\x18\xb1\xcb\x03 \x01(\v2\x13.mcp.v1.ToolOptionsR\x04tool:\\\n" +
+	"\rtool_defaults\x12\x1f.google.protobuf.ServiceOptions\x18\xb2\xcb\x03 \x01(\v2\x14.mcp.v1.ToolDefaultsR\ftoolDefaultsB<Z:github.com/redpanda-data/protoc-gen-go-mcp/pkg/mcpv1;mcpv1b\x06proto3"
 
-var file_mcp_v1_annotations_proto_goTypes = []any{
-	(*descriptorpb.MethodOptions)(nil), // 0: google.protobuf.MethodOptions
+var (
+	file_mcp_v1_annotations_proto_rawDescOnce sync.Once
+	file_mcp_v1_annotations_proto_rawDescData []byte
+)
+
+func file_mcp_v1_annotations_proto_rawDescGZIP() []byte {
+	file_mcp_v1_annotations_proto_rawDescOnce.Do(func() {
+		file_mcp_v1_annotations_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_mcp_v1_annotations_proto_rawDesc), len(file_mcp_v1_annotations_proto_rawDesc)))
+	})
+	return file_mcp_v1_annotations_proto_rawDescData
 }
 
+var (
+	file_mcp_v1_annotations_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+	file_mcp_v1_annotations_proto_goTypes  = []any{
+		(*ToolOptions)(nil),                 // 0: mcp.v1.ToolOptions
+		(*ToolDefaults)(nil),                // 1: mcp.v1.ToolDefaults
+		(*ToolAnnotations)(nil),             // 2: mcp.v1.ToolAnnotations
+		(*Icon)(nil),                        // 3: mcp.v1.Icon
+		(*descriptorpb.MethodOptions)(nil),  // 4: google.protobuf.MethodOptions
+		(*descriptorpb.ServiceOptions)(nil), // 5: google.protobuf.ServiceOptions
+	}
+)
+
 var file_mcp_v1_annotations_proto_depIdxs = []int32{
-	0, // 0: mcp.v1.tool_name:extendee -> google.protobuf.MethodOptions
-	1, // [1:1] is the sub-list for method output_type
-	1, // [1:1] is the sub-list for method input_type
-	1, // [1:1] is the sub-list for extension type_name
-	0, // [0:1] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	2, // 0: mcp.v1.ToolOptions.annotations:type_name -> mcp.v1.ToolAnnotations
+	3, // 1: mcp.v1.ToolOptions.icons:type_name -> mcp.v1.Icon
+	2, // 2: mcp.v1.ToolDefaults.annotations:type_name -> mcp.v1.ToolAnnotations
+	3, // 3: mcp.v1.ToolDefaults.icons:type_name -> mcp.v1.Icon
+	4, // 4: mcp.v1.tool_name:extendee -> google.protobuf.MethodOptions
+	4, // 5: mcp.v1.tool:extendee -> google.protobuf.MethodOptions
+	5, // 6: mcp.v1.tool_defaults:extendee -> google.protobuf.ServiceOptions
+	0, // 7: mcp.v1.tool:type_name -> mcp.v1.ToolOptions
+	1, // 8: mcp.v1.tool_defaults:type_name -> mcp.v1.ToolDefaults
+	9, // [9:9] is the sub-list for method output_type
+	9, // [9:9] is the sub-list for method input_type
+	7, // [7:9] is the sub-list for extension type_name
+	4, // [4:7] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_mcp_v1_annotations_proto_init() }
@@ -86,18 +492,20 @@ func file_mcp_v1_annotations_proto_init() {
 	if File_mcp_v1_annotations_proto != nil {
 		return
 	}
+	file_mcp_v1_annotations_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_mcp_v1_annotations_proto_rawDesc), len(file_mcp_v1_annotations_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   0,
-			NumExtensions: 1,
+			NumMessages:   4,
+			NumExtensions: 3,
 			NumServices:   0,
 		},
 		GoTypes:           file_mcp_v1_annotations_proto_goTypes,
 		DependencyIndexes: file_mcp_v1_annotations_proto_depIdxs,
+		MessageInfos:      file_mcp_v1_annotations_proto_msgTypes,
 		ExtensionInfos:    file_mcp_v1_annotations_proto_extTypes,
 	}.Build()
 	File_mcp_v1_annotations_proto = out.File

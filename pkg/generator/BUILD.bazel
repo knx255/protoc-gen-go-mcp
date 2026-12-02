@@ -27,6 +27,8 @@ go_test(
         "handler_rtt_test.go",
         "require_tool_name_test.go",
         "tool_filter_e2e_test.go",
+        "tool_options_adapters_test.go",
+        "tool_options_test.go",
     ],
     data = [
         "//pkg/testdata/gen:descriptors",
@@ -36,6 +38,7 @@ go_test(
     gotags = ["bazel"],
     deps = [
         "//pkg/gen",
+        "//pkg/mcpv1",
         "//pkg/runtime",
         "//pkg/runtime/gosdk",
         "//pkg/runtime/mark3labs",

@@ -397,6 +397,11 @@ func (g *FileGenerator) Generate(packageSuffix string) {
 				}
 			}
 
+			if err := gen.ValidateToolOptions(meth.Desc); err != nil {
+				g.gen.Error(fmt.Errorf("%s: (mcp.v1.tool): %w", meth.Desc.FullName(), err))
+				return
+			}
+
 			tool := gen.ToolForMethod(meth.Desc, comment)
 
 			if prev, dup := seenToolNames[tool.Name]; dup {
@@ -452,10 +457,45 @@ func (g *FileGenerator) serviceExposesTool(svc *protogen.Service) bool {
 // generated file. It deliberately does not use fmt's %#v: since Go 1.27
 // (jsonv2 on by default) json.RawMessage is an alias of jsontext.Value, so
 // %#v would print `jsontext.Value{...}`, which the generated file does not
-// import. The output matches the previous %#v rendering byte for byte.
+// import. The output matches the previous %#v rendering byte for byte;
+// the metadata fields (Title, Annotations, Icons, RawMeta) are appended
+// only when set, so tools without (mcp.v1.tool) render unchanged.
 func toolLiteral(t runtime.Tool) string {
-	return fmt.Sprintf("runtime.Tool{Name:%#v, Description:%#v, RawInputSchema:%s, RawOutputSchema:%s}",
+	var b strings.Builder
+	fmt.Fprintf(&b, "runtime.Tool{Name:%#v, Description:%#v, RawInputSchema:%s, RawOutputSchema:%s",
 		t.Name, t.Description, rawMessageLiteral(t.RawInputSchema), rawMessageLiteral(t.RawOutputSchema))
+	if t.Title != "" {
+		fmt.Fprintf(&b, ", Title:%#v", t.Title)
+	}
+	if a := t.Annotations; a != nil {
+		var hints []string
+		for _, h := range []struct {
+			name string
+			v    *bool
+		}{
+			{"ReadOnlyHint", a.ReadOnlyHint},
+			{"DestructiveHint", a.DestructiveHint},
+			{"IdempotentHint", a.IdempotentHint},
+			{"OpenWorldHint", a.OpenWorldHint},
+		} {
+			if h.v != nil {
+				hints = append(hints, fmt.Sprintf("%s:runtime.Bool(%t)", h.name, *h.v))
+			}
+		}
+		fmt.Fprintf(&b, ", Annotations:&runtime.ToolAnnotations{%s}", strings.Join(hints, ", "))
+	}
+	if len(t.Icons) > 0 {
+		icons := make([]string, len(t.Icons))
+		for i, icon := range t.Icons {
+			icons[i] = fmt.Sprintf("{Src:%#v, MIMEType:%#v, Sizes:%#v, Theme:%#v}", icon.Src, icon.MIMEType, icon.Sizes, icon.Theme)
+		}
+		fmt.Fprintf(&b, ", Icons:[]runtime.Icon{%s}", strings.Join(icons, ", "))
+	}
+	if len(t.RawMeta) > 0 {
+		fmt.Fprintf(&b, ", RawMeta:json.RawMessage(%#v)", string(t.RawMeta))
+	}
+	b.WriteString("}")
+	return b.String()
 }
 
 func rawMessageLiteral(b []byte) string {

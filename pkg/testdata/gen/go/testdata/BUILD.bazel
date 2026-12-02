@@ -10,6 +10,8 @@ go_library(
         "test_service_grpc.pb.go",
         "tool_naming.pb.go",
         "tool_naming_grpc.pb.go",
+        "tool_options.pb.go",
+        "tool_options_grpc.pb.go",
     ],
     importpath = "github.com/redpanda-data/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata",
     visibility = ["//visibility:public"],

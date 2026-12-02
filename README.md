@@ -18,6 +18,7 @@ Generated code is **MCP-library-agnostic**: pick [modelcontextprotocol/go-sdk](h
 - Easy integration with [`buf`](https://buf.build)
 - Runtime LLM provider selection -- standard MCP or OpenAI-compatible schemas
 - MCP library agnostic -- official go-sdk and mark3labs/mcp-go both supported
+- Tool title, behavior annotations, icons and `_meta` from proto options
 
 ## Usage
 
@@ -192,6 +193,63 @@ rpc GetEquityResearchReport(GetEquityResearchReportRequest) returns (GetEquityRe
 ```
 
 The value must match `^[a-z_][a-z0-9_-]{0,63}$` — lowercase snake/kebab case within every provider's function-name rules; lowercase guarantees configured names pass untouched through consumers' de-mangling heuristics (they key on the UpperCamel `Service_` segment of derived names). Code generation fails on an invalid value and on duplicate tool names within a service (one service is one MCP server registration — different services may legitimately reuse a name). The dynamic registration path (`gen.RegisterService`) applies the same option; an invalid or colliding configured name there falls back to the derived name so a tool is never silently dropped.
+
+### Tool metadata (title, annotations, icons, `_meta`)
+
+Besides the name, `mcp/v1/annotations.proto` defines the general MCP tool fields as proto options:
+
+- `(mcp.v1.tool)` on a method sets that tool's fields.
+- `(mcp.v1.tool_defaults)` on a service sets shared defaults for every tool of that service.
+
+```proto
+import "mcp/v1/annotations.proto";
+
+service JobService {
+  option (mcp.v1.tool_defaults) = {
+    annotations: { read_only_hint: true, open_world_hint: false }
+    icons: { src: "https://example.com/jobs.svg", mime_type: "image/svg+xml", sizes: "any" }
+    meta_json: '{"vendor/category":"jobs"}'
+  };
+
+  // Inherits the service defaults.
+  rpc GetJob(GetJobRequest) returns (GetJobResponse) {
+    option (mcp.v1.tool_name) = "get_job";
+    option (mcp.v1.tool) = { title: "Get job" };
+  }
+
+  // Internal note, not shown to the model (overridden by description).
+  rpc DeleteJob(DeleteJobRequest) returns (DeleteJobResponse) {
+    option (mcp.v1.tool_name) = "delete_job";
+    option (mcp.v1.tool) = {
+      title: "Delete job"
+      description: "Permanently delete a job posting."
+      annotations: { read_only_hint: false, destructive_hint: true, idempotent_hint: true }
+      meta_json: '{"ui":{"resourceUri":"ui://jobs/delete.html"}}'
+    };
+  }
+}
+```
+
+| Field | MCP tool field | Notes |
+|---|---|---|
+| `title` | `title` (+ `annotations.title`) | Display name for UIs |
+| `description` | `description` | Replaces the leading comment when non-empty |
+| `annotations.{read_only,destructive,idempotent,open_world}_hint` | `annotations.*Hint` | Unset hints are omitted (client applies spec defaults) |
+| `icons` | `icons` | `src` required; `theme` is `light` or `dark` |
+| `meta_json` | `_meta` | Must be a JSON object |
+
+Merge rules for service defaults vs. method options:
+
+- Each annotation hint set on the method overrides the default for that hint.
+- Non-empty method `icons` replace the default icons.
+- `_meta` keys are shallow-merged, and the method wins on conflict.
+
+Code generation fails on an invalid `meta_json` or icon. The dynamic path (`gen.RegisterService`) applies the same options and skips invalid parts.
+
+Library support:
+
+- **go-sdk:** every field is passed through.
+- **mark3labs/mcp-go (v0.37):** there is no `Tool.title` or `icons`, so the title only appears as `annotations.title` and icons are dropped. Its `Tool.MarshalJSON` also does not serialize `_meta` yet.
 
 ## Migrating from mark3labs-only (pre-v0.2)
 

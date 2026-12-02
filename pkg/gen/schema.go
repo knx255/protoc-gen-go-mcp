@@ -633,12 +633,16 @@ func ToolForMethod(method protoreflect.MethodDescriptor, comment string) runtime
 	toolName := ToolNameForMethod(method)
 	description := CleanComment(comment)
 
-	return runtime.Tool{
+	tool := runtime.Tool{
 		Name:            toolName,
 		Description:     description,
 		RawInputSchema:  marshalTopLevelSchema(method.Input(), SchemaOptions{}),
 		RawOutputSchema: marshalTopLevelSchema(method.Output(), SchemaOptions{}),
 	}
+	// Invalid option values are skipped here; the generator reports them
+	// via ValidateToolOptions before calling ToolForMethod.
+	_ = ApplyToolOptions(&tool, method)
+	return tool
 }
 
 // marshalTopLevelSchema generates and marshals a JSON schema for a top-level
