@@ -10,7 +10,7 @@ go_library(
         "toolname.go",
         "tooloptions.go",
     ],
-    importpath = "github.com/redpanda-data/protoc-gen-go-mcp/pkg/gen",
+    importpath = "github.com/knx255/protoc-gen-go-mcp/pkg/gen",
     visibility = ["//visibility:public"],
     deps = [
         "//pkg/mcpv1",

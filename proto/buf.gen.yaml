@@ -2,4 +2,4 @@ version: v2
 plugins:
   - remote: buf.build/protocolbuffers/go
     out: ../pkg
-    opt: module=github.com/redpanda-data/protoc-gen-go-mcp/pkg
+    opt: module=github.com/knx255/protoc-gen-go-mcp/pkg

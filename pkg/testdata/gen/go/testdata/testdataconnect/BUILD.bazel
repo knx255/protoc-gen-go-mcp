@@ -8,7 +8,7 @@ go_library(
         "tool_naming.connect.go",
         "tool_options.connect.go",
     ],
-    importpath = "github.com/redpanda-data/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata/testdataconnect",
+    importpath = "github.com/knx255/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata/testdataconnect",
     visibility = ["//visibility:public"],
     deps = [
         "//pkg/testdata/gen/go/testdata",

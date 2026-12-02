@@ -24,7 +24,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/pluginpb"
 
-	mcpv1 "github.com/redpanda-data/protoc-gen-go-mcp/pkg/mcpv1"
+	mcpv1 "github.com/knx255/protoc-gen-go-mcp/pkg/mcpv1"
 )
 
 // generateWithToolOptions runs the generator over a synthetic file whose

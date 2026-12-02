@@ -21,7 +21,7 @@ import (
 	"encoding/json"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/redpanda-data/protoc-gen-go-mcp/pkg/runtime"
+	"github.com/knx255/protoc-gen-go-mcp/pkg/runtime"
 )
 
 type server struct {

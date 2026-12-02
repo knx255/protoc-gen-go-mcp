@@ -13,7 +13,7 @@ go_library(
         "tool_options.pb.go",
         "tool_options_grpc.pb.go",
     ],
-    importpath = "github.com/redpanda-data/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata",
+    importpath = "github.com/knx255/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata",
     visibility = ["//visibility:public"],
     deps = [
         "//pkg/mcpv1",

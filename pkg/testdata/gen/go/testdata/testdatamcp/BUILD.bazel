@@ -14,7 +14,7 @@ go_library(
         "tool_naming.pb.mcp.go",
         "tool_options.pb.mcp.go",
     ],
-    importpath = "github.com/redpanda-data/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata/testdatamcp",
+    importpath = "github.com/knx255/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata/testdatamcp",
     visibility = ["//visibility:public"],
     deps = [
         "//pkg/runtime",

@@ -12,9 +12,9 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/descriptorpb"
 
-	mcpv1 "github.com/redpanda-data/protoc-gen-go-mcp/pkg/mcpv1"
-	"github.com/redpanda-data/protoc-gen-go-mcp/pkg/runtime"
-	testdata "github.com/redpanda-data/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata"
+	mcpv1 "github.com/knx255/protoc-gen-go-mcp/pkg/mcpv1"
+	"github.com/knx255/protoc-gen-go-mcp/pkg/runtime"
+	testdata "github.com/knx255/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata"
 )
 
 func toolOptionsMethod(svc, method string) protoreflect.MethodDescriptor {

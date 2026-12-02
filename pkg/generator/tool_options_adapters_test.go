@@ -22,10 +22,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	. "github.com/onsi/gomega"
 
-	"github.com/redpanda-data/protoc-gen-go-mcp/pkg/runtime/gosdk"
-	"github.com/redpanda-data/protoc-gen-go-mcp/pkg/runtime/mark3labs"
-	testdata "github.com/redpanda-data/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata"
-	"github.com/redpanda-data/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata/testdatamcp"
+	"github.com/knx255/protoc-gen-go-mcp/pkg/runtime/gosdk"
+	"github.com/knx255/protoc-gen-go-mcp/pkg/runtime/mark3labs"
+	testdata "github.com/knx255/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata"
+	"github.com/knx255/protoc-gen-go-mcp/pkg/testdata/gen/go/testdata/testdatamcp"
 )
 
 type toolOptionsServer struct{}

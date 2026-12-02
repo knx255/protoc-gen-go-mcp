@@ -22,8 +22,8 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/redpanda-data/protoc-gen-go-mcp/pkg/gen"
-	"github.com/redpanda-data/protoc-gen-go-mcp/pkg/runtime"
+	"github.com/knx255/protoc-gen-go-mcp/pkg/gen"
+	"github.com/knx255/protoc-gen-go-mcp/pkg/runtime"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/pluginpb"
@@ -84,7 +84,7 @@ import (
   "google.golang.org/protobuf/encoding/protojson"
   "connectrpc.com/connect"
   grpc "google.golang.org/grpc"
-  "github.com/redpanda-data/protoc-gen-go-mcp/pkg/runtime"
+  "github.com/knx255/protoc-gen-go-mcp/pkg/runtime"
 )
 
 
